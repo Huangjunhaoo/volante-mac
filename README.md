@@ -42,8 +42,8 @@ Apple Silicon standalone application and AU v2 effect. Requires macOS 12 or late
 
 ```sh
 git clone --depth 1 --branch 8.0.6 https://github.com/juce-framework/JUCE.git deps/JUCE
-./tools/build.sh VolanteStudy_AU
-./tools/build.sh VolanteStudy_Standalone
+sh tools/build.sh VolanteStudy_AU
+sh tools/build.sh VolanteStudy_Standalone
 ```
 
 也可通过 `JUCE_DIR` / `CMAKE_BIN` 指定依赖。构建目标为 arm64，产物位于 `build/VolanteStudy_artefacts/Release/`。定档包的 `Source/` 与本仓库代码一致。
