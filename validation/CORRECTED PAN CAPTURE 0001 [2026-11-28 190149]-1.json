@@ -1,0 +1,93 @@
+{
+  "file": "CORRECTED PAN CAPTURE 0001 [2026-11-28 190149]-1.wav",
+  "sample_rate": 48000,
+  "channels": 2,
+  "duration": 49.157333333333334,
+  "peak_db": [
+    -25.414717975926227,
+    -25.43163856080673
+  ],
+  "segments": [
+    {
+      "head": 1,
+      "pan": "L",
+      "rms_db": [
+        -44.96453598810447,
+        -240.0
+      ],
+      "separation_db": 195.03546401189553,
+      "pass_test": true
+    },
+    {
+      "head": 2,
+      "pan": "L",
+      "rms_db": [
+        -44.96321379758497,
+        -240.0
+      ],
+      "separation_db": 195.03678620241504,
+      "pass_test": true
+    },
+    {
+      "head": 3,
+      "pan": "L",
+      "rms_db": [
+        -44.964770999243385,
+        -240.0
+      ],
+      "separation_db": 195.0352290007566,
+      "pass_test": true
+    },
+    {
+      "head": 4,
+      "pan": "L",
+      "rms_db": [
+        -44.963000081472835,
+        -240.0
+      ],
+      "separation_db": 195.03699991852716,
+      "pass_test": true
+    },
+    {
+      "head": 1,
+      "pan": "R",
+      "rms_db": [
+        -69.026043863408,
+        -44.9816226870157
+      ],
+      "separation_db": 24.044421176392305,
+      "pass_test": true
+    },
+    {
+      "head": 2,
+      "pan": "R",
+      "rms_db": [
+        -69.02469349069985,
+        -44.98027411082478
+      ],
+      "separation_db": 24.044419379875066,
+      "pass_test": true
+    },
+    {
+      "head": 3,
+      "pan": "R",
+      "rms_db": [
+        -69.02625272874894,
+        -44.98183128422218
+      ],
+      "separation_db": 24.044421444526762,
+      "pass_test": true
+    },
+    {
+      "head": 4,
+      "pan": "R",
+      "rms_db": [
+        -69.02447956356394,
+        -44.98006045955951
+      ],
+      "separation_db": 24.044419104004433,
+      "pass_test": true
+    }
+  ],
+  "pass": true
+}
