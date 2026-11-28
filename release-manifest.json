@@ -1,0 +1,23 @@
+{
+  "name": "Volante",
+  "version": "0.4.4",
+  "date": "2026-11-28",
+  "architecture": "arm64",
+  "minimum_macos": "12.0",
+  "AU": {
+    "type": "aumf",
+    "subtype": "VlE1",
+    "manufacturer": "ChCk",
+    "output_channels": 2
+  },
+  "binaries": {
+    "Volante.app": {
+      "version": "0.4.4",
+      "sha256": "a08c4f609c8f25a4c1049b117e796aba858c89519a54b5001fa98abaa6dc086c"
+    },
+    "Volante.component": {
+      "version": "0.4.4",
+      "sha256": "ffc90b8050355e26c8714777c58d77daf061ef3b1ac49d7965e2c8b7ce91f0f5"
+    }
+  }
+}
