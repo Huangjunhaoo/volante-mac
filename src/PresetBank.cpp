@@ -140,21 +140,46 @@ void Processor::readLibrary() {
         }
     }
 }
+// Called only with libraryLock held, outside processBlock. Retain a failed
+// write as the original snapshot. A later save to the same slot wins.
+void Processor::stageProgramWrites() {
+    for(int slot=0;slot<slots;++slot) {
+        auto& s=savedSlots[slot];
+        for(auto* buffer:{&s.midi,&s.panel}) {
+            const auto ticket=buffer->ticket.load();
+            if(ticket<=s.consumed)continue;
+            ValueTree next("Patch");
+            next.setProperty("slot",slot,nullptr);
+            next.setProperty("name",titles[slot],nullptr);
+            next.setProperty("withRouting",buffer->withRouting.load(),nullptr);
+            for(int i=0;i<Count;++i)next.setProperty(controls[i].id,buffer->values[i].load(),nullptr);
+            if(buffer->ticket.load()!=ticket) {pendingLibraryWrite=true;continue;}
+            s.queued=std::move(next);
+            s.consumed=ticket;
+        }
+    }
+}
 void Processor::flushProgramWrites() {
     if(!pendingLibraryWrite.exchange(false))return;
-    for(int slot=0;slot<slots;++slot)if(pendingWrites[slot].exchange(false)) {
-        const ScopedLock guard(libraryLock);
-        if(!writeProgram(slot,patchTree(slot))){pendingWrites[slot]=true;pendingLibraryWrite=true;}
+    const ScopedLock guard(libraryLock);
+    stageProgramWrites();
+    for(int slot=0;slot<slots;++slot) {
+        auto& snapshot=savedSlots[slot].queued;
+        if(!snapshot.isValid())continue;
+        if(writeProgram(slot,snapshot))snapshot=ValueTree();
+        else pendingLibraryWrite=true;
     }
 }
 bool Processor::saveProgram(int slot,const String& name) {
     if(!isPositiveAndBelow(slot,slots) || slot==manual)return false;
     const ScopedLock guard(libraryLock);
+    const auto before=serial.load();
     auto next=patchTree(slot);
     for(int i=0;i<Count;++i)next.setProperty(controls[i].id,value(Param(i)),nullptr);
     next.setProperty("name",name.trim().isEmpty()?defaultName(slot):name.trim().substring(0,64),nullptr);
     next.setProperty("withRouting",true,nullptr);
     if(!writeProgram(slot,next))return false;
+    savedSlots[slot].consumed=before;savedSlots[slot].queued=ValueTree();
     if(loaded<0)captureManual(true);
     restorePatch(next);selected=slot;loaded=slot;++bankRevision;
     updateHostDisplay(AudioProcessorListener::ChangeDetails().withNonParameterStateChanged(true));
@@ -163,14 +188,17 @@ bool Processor::saveProgram(int slot,const String& name) {
 bool Processor::renameProgram(int slot,const String& name) {
     if(!hasSlot(slot) || slot==manual || name.trim().isEmpty())return false;
     const ScopedLock guard(libraryLock);
+    const auto before=serial.load();
     auto next=patchTree(slot);next.setProperty("name",name.trim().substring(0,64),nullptr);
     if(!writeProgram(slot,next,true))return false;
+    savedSlots[slot].consumed=before;savedSlots[slot].queued=ValueTree();
     titles[slot]=next["name"].toString();++bankRevision;
     updateHostDisplay(AudioProcessorListener::ChangeDetails().withNonParameterStateChanged(true));return true;
 }
 bool Processor::removeProgram(int slot) {
     if(!hasSlot(slot) || slot==manual)return false;
     const ScopedLock guard(libraryLock);
+    const auto before=serial.load();
     ValueTree empty("Patch");empty.setProperty("slot",slot,nullptr);empty.setProperty("deleted",true,nullptr);
     if(libraryEnabled(*this)) {
         // Keep a recoverable snapshot, including when the source is an old embedded favorite.
@@ -181,7 +209,8 @@ bool Processor::removeProgram(int slot) {
         if(!xml || !xml->writeTo(archive))return false;
     }
     if(!writeProgram(slot,empty,true))return false;
-    pendingWrites[slot]=false;restorePatch(empty);if(loaded==slot)loaded=-1;++bankRevision;
+    savedSlots[slot].consumed=before;savedSlots[slot].queued=ValueTree();
+    restorePatch(empty);if(loaded==slot)loaded=-1;++bankRevision;
     updateHostDisplay(AudioProcessorListener::ChangeDetails().withNonParameterStateChanged(true));return true;
 }
 bool Processor::programEdited() const {
@@ -189,6 +218,7 @@ bool Processor::programEdited() const {
     if(!hasSlot(slot))return false;
     const auto& p=patches[slot];
     for(int i=0;i<Count;++i) {
+        if(value(GlobalTime) && (i==volante::Time || i==TapMs))continue;
         if(i==Input || i==OutputDb || i==TimingRef || i==LineInput || i==KillDry || i==Persist ||
            i==GlobalTime || i==Enabled || i==MidiChannel || (!p.withRouting && (i==Mix || i==OutputMode)))continue;
         if(std::abs(p.v[i].load()-value(Param(i)))>.0001f)return true;

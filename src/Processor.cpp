@@ -13,7 +13,6 @@ Processor::Processor(): AudioProcessor(BusesProperties().withInput("Guitar input
     for(int i=0;i<Count;++i) {
         raw[i]=state.getRawParameterValue(controls[i].id);params[i]=state.getParameter(controls[i].id);pending[i]=noUpdate;
     }
-    for(auto& write:pendingWrites) write=false;
     // Local audition slots: captured Studio, Drum and Tape settings, plus four heads.
     for(int slot=0;slot<4;++slot) {
         auto& p=patches[slot];copyPatch(p);
@@ -59,21 +58,43 @@ void Processor::loadPatch(const Patch& p) noexcept {
         if(inPatch(i) && !(value(GlobalTime) && (i==volante::Time || i==TapMs))) set(Param(i),p.v[i].load());
     if(p.withRouting) {set(Mix,p.v[Mix]);set(OutputMode,p.v[OutputMode]);}
 }
-void Processor::favoriteTap() {
-    if(saveArmed.exchange(false)) storeFavorite(selected);
+void Processor::favoriteTap() {favoriteTapImpl(false);}
+void Processor::favoriteTapImpl(bool midiSource) noexcept {
+    if(saveArmed.exchange(false)) storeFavoriteImpl(selected,midiSource);
     else recallFavorite(loaded==selected?manual:selected.load());
 }
-void Processor::storeFavorite(int slot) {
+void Processor::storeFavorite(int slot) {storeFavoriteImpl(slot,false);}
+void Processor::storeFavoriteImpl(int slot,bool midiSource) noexcept {
     if(slot<0 || slot>=slots || slot==manual) return;
+    static_assert(std::atomic<uint64_t>::is_always_lock_free && std::atomic<float>::is_always_lock_free);
     auto& patch=patches[slot];
     const bool keepRouting=patch.withRouting.load();
-    saveArmed=false;copyPatch(patch);
-    if(keepRouting){patch.v[Mix]=value(Mix);patch.v[OutputMode]=value(OutputMode);patch.withRouting=true;}
-    selected=slot;pendingWrites[slot]=true;pendingLibraryWrite=true;++bankRevision;
+    auto& buffer=midiSource?savedSlots[slot].midi:savedSlots[slot].panel;
+    // Zero marks an update in progress. Publish only after capturing the
+    // complete numeric patch, independent of the host's mutable preset bank.
+    saveArmed=false;buffer.ticket=0;
+    buffer.withRouting=keepRouting;
+    for(int i=0;i<Count;++i) {
+        const bool store=inPatch(i) || (keepRouting && (i==Mix || i==OutputMode));
+        const float v=store?value(Param(i)):patch.v[i].load();
+        buffer.values[i]=v;
+        if(store)patch.v[i]=v;
+    }
+    patch.valid=true;
+    buffer.ticket=++serial;
+    selected=slot;pendingLibraryWrite=true;++bankRevision;
 }
 void Processor::recallFavorite(int slot) {
     if(slot<0 || slot>=slots || !patches[slot].valid.load()) return;
-    if(slot!=manual && loaded<0) captureManual(patches[slot].withRouting);
+    if(slot!=manual) {
+        auto& prior=patches[manual];
+        if(loaded<0) captureManual(patches[slot].withRouting);
+        else if(prior.valid && !prior.withRouting && patches[slot].withRouting) {
+            // Older favorites leave routing alone. Keep the original manual
+            // sound and capture routing just before it is first overridden.
+            prior.v[Mix]=value(Mix);prior.v[OutputMode]=value(OutputMode);prior.withRouting=true;
+        }
+    }
     loadPatch(patches[slot]);
     loaded=slot==manual?-1:slot;if(slot!=manual) selected=slot;
     recallSerial.fetch_add(1);
@@ -104,7 +125,7 @@ void Processor::midi(const MidiMessageMetadata& event,int64_t now) noexcept {
     if(channel!=0 && (d[0]&15)+1!=channel) return;
     if(size>=2 && (d[0]&0xf0)==0xc0) {
         const int slot=bank*128+d[1];
-        if(saveArmed) storeFavorite(slot);else recallFavorite(slot);
+        if(saveArmed) storeFavoriteImpl(slot,true);else recallFavorite(slot);
         return;
     }
     if(size<3 || (d[0]&0xf0)!=0xb0) return;
@@ -118,7 +139,7 @@ void Processor::midi(const MidiMessageMetadata& event,int64_t now) noexcept {
     if(!sos && (playButton || returnButton) && (footDown[1]>=0 || saveArmed)) {
         if(on) {
             const int slot=playButton?cc-21:4+cc-34;
-            if(saveArmed) storeFavorite(slot);
+            if(saveArmed) storeFavoriteImpl(slot,true);
             else {selected=slot;selectedWhileHeld=true;}
         }
         return;
@@ -150,7 +171,7 @@ void Processor::midi(const MidiMessageMetadata& event,int64_t now) noexcept {
             if(!held) {if(sos) reverse=!reverse.load();else set(Enabled,!value(Enabled));}
         } else if(sos) {if(!held)pause=!pause.load();}
         else if(!selectedWhileHeld) {
-            if(held) saveArmed=true;else favoriteTap();
+            if(held) saveArmed=true;else favoriteTapImpl(true);
         }
         return;
     }
@@ -295,6 +316,9 @@ void Processor::setStateInformation(const void* data,int size) {
     }
     auto mem=tree.getChildWithName("PanelMemory");
     const ScopedLock guard(libraryLock);
+    // Capture the old titles before a project can replace them. Never
+    // perform the pending disk operation on the host restore thread.
+    stageProgramWrites();
     if(mem.isValid()) {
         for(auto& p:patches)p.valid=false;
         titles.fill({});

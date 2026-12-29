@@ -65,7 +65,23 @@ private:
     std::array<Patch,slots> patches{};
     std::array<juce::String,slots> titles{}, fileVersions{};
     mutable juce::CriticalSection libraryLock;
-    std::array<std::atomic<bool>,slots> pendingWrites{};
+    // Split the two publishers so neither a MIDI save nor a panel save has
+    // to wait for the other. Only the message thread encodes or writes XML.
+    struct SaveBuffer {
+        std::atomic<uint64_t> ticket{0};
+        std::array<std::atomic<float>,volante::Count> values{};
+        std::atomic<bool> withRouting{false};
+    };
+    struct SavedSlot {
+        SaveBuffer midi, panel;
+        uint64_t consumed=0; // libraryLock
+        juce::ValueTree queued;
+    };
+    std::array<SavedSlot,slots> savedSlots{};
+    std::atomic<uint64_t> serial{0};
+    void stageProgramWrites();
+    void storeFavoriteImpl(int slot,bool midiSource) noexcept;
+    void favoriteTapImpl(bool midiSource) noexcept;
     juce::ValueTree patchTree(int slot) const;
     void restorePatch(juce::ValueTree patch);
     void readLibrary();
