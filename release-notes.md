@@ -1,9 +1,7 @@
-Volante 0.4.4 定档版 · Chicken Chukka
+# Volante 0.4.6
 
-- Apple Silicon / macOS 12+，包含 Standalone 和 AU。
-- 保留当前三种介质、四头反馈、Mechanics 与 Spring 声音基线。
-- 四个 Pan 滑条加入中央零点线；顶栏 IN / WET / OUT 电平表。
-- 预设含 Drum 200 ms、Tape Stereo Spring、Warm Tape。
-- Live 实际双声道回录验证四个磁头声像；单声道音箱处理请放在 Volante 前面。
+- 用 MIDI 保存预设后立即恢复工程，保存的槽位会保留发出保存指令时的参数和名称。
+- 从 Manual 依次切到旧版预设和带路由的预设，再用 PC 127 返回，湿声比例和输出模式可以一起恢复。
+- 开启 Global Time 后，保留的 Time 和 Tap 时间不会让刚加载的预设出现编辑星号。其他参数的改动仍会标记。
 
-下载 `Volante-0.4.4-Mac.zip`，安装方法见包内说明。源码、面板预览及验证摘要一起提供。原生 arm64，本地 ad hoc 签名，未作 Apple 公证。
+保留 0.4.5 的音频算法、界面、AU 身份与预设格式。支持 Apple Silicon Mac 和 macOS 15.6 或更高版本，含 Standalone 与 AU。应用采用本地临时签名，未经过 Apple 公证。

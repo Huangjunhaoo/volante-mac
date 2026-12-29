@@ -1,23 +1,20 @@
 {
-  "name": "Volante",
-  "version": "0.4.4",
-  "date": "2026-11-28",
-  "architecture": "arm64",
-  "minimum_macos": "12.0",
-  "AU": {
-    "type": "aumf",
-    "subtype": "VlE1",
-    "manufacturer": "ChCk",
-    "output_channels": 2
-  },
-  "binaries": {
-    "Volante.app": {
-      "version": "0.4.4",
-      "sha256": "a08c4f609c8f25a4c1049b117e796aba858c89519a54b5001fa98abaa6dc086c"
+  "date": "2026-12-30",
+  "release": "0.4.6",
+  "repo": "https://github.com/Huangjunhaoo/volante-mac",
+  "bundles": [
+    {
+      "path": "Volante.app",
+      "version": "0.4.6",
+      "binary_sha256": "3ddf26ddf637608ab588ddd243e80e6f07ff8677d8e189086e497c75e9f407ab"
     },
-    "Volante.component": {
-      "version": "0.4.4",
-      "sha256": "ffc90b8050355e26c8714777c58d77daf061ef3b1ac49d7965e2c8b7ce91f0f5"
+    {
+      "path": "Volante.component",
+      "version": "0.4.6",
+      "binary_sha256": "4a483f3df917c76347534a98de30b37e8612987df24abd9233af6fbf4d3a3352"
     }
-  }
+  ],
+  "preset_policy": "The installer only updates software bundles. It leaves user settings and presets in place.",
+  "minimum_macos": "15.6",
+  "architecture": "arm64"
 }

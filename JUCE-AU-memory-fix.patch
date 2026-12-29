@@ -1,0 +1,12 @@
+--- a/juce_audio_plugin_client_AU_1.mm
++++ b/juce_audio_plugin_client_AU_1.mm
+@@ -2357,7 +2357,8 @@
+                 for (int i = 0; i < numSteps; ++i)
+                 {
+                     auto value = (float) i / maxValue;
+-                    stringValues->add (CFStringCreateCopy (nullptr, (getTextValue (value).toCFString())));
++                    // toCFString already returns +1 ownership, released by OwnedArray.
++                    stringValues->add (getTextValue (value).toCFString());
+                 }
+             }
+ 
